@@ -105,8 +105,9 @@ function comum(){ $("draft").hidden = !C().rascunho; }
 /* ===== Início ===== */
 function renderInicio(){
   $("histLead").textContent = C().historiaIntro || "";
-  const foto = u => (https(u) || /^fotos\/[\w.-]+$/.test(u || "")) ? u : "";
-  $("caps").innerHTML = C().historia.map((h, i) => `<section class="band${i % 2 ? "" : " hist"}"><div class="cap">${i ? "" : '<h2 style="margin-bottom:28px">Nossa história</h2>'}<p class="q">${esc(h.quando)}</p>${h.titulo ? `<h3 class="t">${esc(h.titulo)}</h3>` : ""}${foto(h.foto) ? `<img class="foto" src="${esc(foto(h.foto))}" alt="" loading="lazy">` : ""}<p class="tx">${esc(h.texto)}</p></div></section>`).join("");
+  const fotos = v => String(v || "").split(/[\s,]+/).filter(u => https(u) || /^fotos\/[\w.-]+$/.test(u));
+  const galeria = v => { const f = fotos(v); return f.length ? `<div class="gal n${Math.min(f.length, 3)}">${f.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""; };
+  $("caps").innerHTML = C().historia.map((h, i) => `<section class="band${i % 2 ? "" : " hist"}"><div class="cap">${i ? "" : '<h2 style="margin-bottom:28px">Nossa história</h2>'}<p class="q">${esc(h.quando)}</p>${h.titulo ? `<h3 class="t">${esc(h.titulo)}</h3>` : ""}${galeria(h.foto)}<p class="tx">${esc(h.texto)}</p></div></section>`).join("");
   $("fimTitulo").textContent = C().fimTitulo || "";
   $("fimTexto").textContent = C().fimTexto || "";
   $("recs").innerHTML = C().recados.map(r => `<div class="rec"><h3>${esc(r.titulo)}</h3><p>${esc(r.texto)}</p>${https(r.link) ? `<p><a href="${esc(r.link)}">${/confirmar/.test(r.link) ? "Confirmar agora" : /maps/.test(r.link) ? "Abrir no mapa" : "Abrir link"}</a></p>` : ""}</div>`).join("");
@@ -218,7 +219,7 @@ function renderAdm(){
     `<p class="note" style="margin-top:12px">Só vocês veem esta lista.</p>`;
 
   $("p-hist").innerHTML = `<div class="ed"><label>Frase da capa<input data-k="historiaIntro" value="${esc(C().historiaIntro)}"></label></div>` +
-    lista("historia", C().historia, [["quando", "Data ou momento"], ["titulo", "Título"], ["texto", "Texto", "area"], ["foto", "Foto (opcional)", "", ' placeholder="fotos/nome.jpg ou https://"']], "Adicionar capítulo") +
+    lista("historia", C().historia, [["quando", "Data ou momento"], ["titulo", "Título"], ["texto", "Texto", "area"], ["foto", "Fotos (opcional, separadas por vírgula)", "", ' placeholder="fotos/nome.jpg, fotos/outra.jpg"']], "Adicionar capítulo") +
     `<div class="ed" style="margin-top:14px"><h3>Fechamento, antes da data</h3><label>Título<input data-k="fimTitulo" value="${esc(C().fimTitulo)}"></label><label>Texto<textarea data-k="fimTexto">${esc(C().fimTexto)}</textarea></label></div>`;
 
   $("p-rec").innerHTML = `<div class="ed"><label>Prazo para confirmar presença<input data-k="prazoRSVP" value="${esc(C().prazoRSVP)}" placeholder="Ex.: 15 de abril"></label><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="rasc" style="width:auto;min-height:0"${C().rascunho ? " checked" : ""}> Mostrar faixa de rascunho no topo do site</label></div>` +
