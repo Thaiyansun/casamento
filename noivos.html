@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área dos noivos · Bruna & Thaiyan</title>
+<meta name="description" content="Casamento de Bruna e Thaiyan, 15 de maio de 2027, Iate Clube de Brasília.">
+<meta property="og:title" content="Área dos noivos · Bruna & Thaiyan">
+<meta property="og:description" content="15 de maio de 2027 · Iate Clube de Brasília">
+<meta property="og:image" content="coroa.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Cormorant+SC:wght@500&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="noivos">
+<nav><div class="in"><b>B &amp; T</b><div class="links" id="links"><a href="index.html" data-p="inicio">Início</a><a href="presentes.html" data-p="presentes">Presentes</a><a class="k" href="confirmar.html" data-p="confirmar">Confirmar presença</a></div></div></nav>
+<div class="draft" id="draft" hidden>Rascunho: alguns textos ainda são exemplos.</div>
+<main>
+<section class="band">
+  <div class="in">
+    <h2>Área dos noivos</h2>
+    <p class="lead" id="admLead">Carregando...</p>
+    <form id="login" hidden style="max-width:420px"><label>Seu e-mail<input id="lEmail" type="email" autocomplete="email"></label><button class="btn" type="submit">Receber link de acesso</button><p class="note" id="lNote"></p></form>
+    <div id="admBody" hidden>
+      <p class="note" id="salvo" aria-live="polite"></p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="t-conf" aria-selected="true">Confirmações</button>
+        <button role="tab" id="t-conv" aria-selected="false">Convidados</button>
+        <button role="tab" id="t-hist" aria-selected="false">Nossa história</button>
+        <button role="tab" id="t-rec" aria-selected="false">Recados</button>
+        <button role="tab" id="t-pres" aria-selected="false">Presentes e Pix</button>
+      </div>
+      <div class="pane on" id="p-conf"></div>
+      <div class="pane" id="p-conv"></div>
+      <div class="pane" id="p-hist"></div>
+      <div class="pane" id="p-rec"></div>
+      <div class="pane" id="p-pres"></div>
+    </div>
+    <p class="ctas" style="margin-top:28px"><button class="lnk" type="button" id="sair" hidden>Sair da área dos noivos</button></p>
+  </div>
+</section>
+</main>
+<footer class="band">
+  <b>Bruna &amp; Thaiyan</b>
+  <p class="sc">15 · 05 · 2027</p>
+  <p style="margin-top:18px"><a href="noivos.html">Área dos noivos</a></p>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

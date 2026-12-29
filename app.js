@@ -1,0 +1,288 @@
+/* Site de casamento Bruna & Thaiyan. Um script para todas as páginas; cada página tem data-page no <body>. */
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const brl = v => Number(v).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+const uid = () => Math.random().toString(36).slice(2, 10);
+const PAGE = document.body.dataset.page;
+
+/* ===== Conteúdo inicial. Tudo isto é editável na Área dos noivos. ===== */
+const PADRAO = {
+  rascunho: true,
+  historiaIntro: "Um pouquinho de como chegamos até aqui.",
+  historia: [
+    {id:"h1", quando:"Como nos conhecemos", texto:"Texto de exemplo: o dia, o lugar e a primeira impressão de cada um."},
+    {id:"h2", quando:"O primeiro encontro", texto:"Texto de exemplo: onde foram, o que comeram, quem chegou atrasado."},
+    {id:"h3", quando:"A vida a dois", texto:"Texto de exemplo: as viagens, a rotina, o que aprenderam juntos."},
+    {id:"h4", quando:"O pedido", texto:"Texto de exemplo: como foi o pedido e a reação."}
+  ],
+  fimTitulo: "E decidimos nos casar",
+  fimTexto: "Juntos com nossas famílias, queremos celebrar esse dia com você.",
+  recados: [
+    {id:"r1", titulo:"Horário", texto:"A recepção começa às 18h. Chegue com calma para aproveitar desde o início."},
+    {id:"r2", titulo:"Local", texto:"Iate Clube de Brasília, salão da sede antiga.", link:"https://www.google.com/maps/search/?api=1&query=Iate+Clube+de+Bras%C3%ADlia"},
+    {id:"r3", titulo:"Um jantar em família", texto:"Será algo pequeno e íntimo, só com as pessoas que fazem parte da nossa história."}
+  ],
+  prazoRSVP: "",
+  pix: {qr:"qr-pix.png", copiaECola:"", titular:""},
+  presentes: [
+    {id:"g1", nome:"Jantar a dois na lua de mel", valor:150, texto:"Uma noite especial para comemorar.", icone:"plate", img:""},
+    {id:"g2", nome:"Café da manhã na cama", valor:60, texto:"Para o primeiro domingo de casados.", icone:"cup", img:""},
+    {id:"g3", nome:"Passeio de barco", valor:200, texto:"Um fim de tarde na água, como no dia do casamento.", icone:"boat", img:""},
+    {id:"g4", nome:"Taças para brindar", valor:90, texto:"Para os brindes que ainda vêm por aí.", icone:"glass", img:""},
+    {id:"g5", nome:"Vinho para o primeiro mês", valor:120, texto:"Para abrir no dia 15 de junho.", icone:"wine", img:""},
+    {id:"g6", nome:"Ajuda com as passagens", valor:400, texto:"Um pedacinho da viagem de lua de mel.", icone:"plane", img:""},
+    {id:"g7", nome:"Jogo de cama novo", valor:180, texto:"Lençóis macios para a vida a dois.", icone:"bed", img:""},
+    {id:"g8", nome:"Panela boa de verdade", valor:250, texto:"Para os jantares de família lá em casa.", icone:"pot", img:""}
+  ]
+};
+
+const ICON = {
+  plate:'<circle cx="24" cy="24" r="13"/><circle cx="24" cy="24" r="8"/><path d="M6 10v10M4 10v6a2 2 0 0 0 4 0v-6M6 20v18M42 10c-3 2-4 6-4 10h4v18"/>',
+  cup:'<path d="M10 18h24v8a12 12 0 0 1-24 0z"/><path d="M34 21h3a4 4 0 0 1 0 8h-4M16 8c0 3 3 3 3 6M23 8c0 3 3 3 3 6M10 42h24"/>',
+  boat:'<path d="M24 6v26M24 8l-12 22h12M26 12l10 18H26M8 34h32l-5 7H13z"/>',
+  glass:'<path d="M14 6h20l-2 12a8 8 0 0 1-16 0zM24 26v14M16 42h16"/>',
+  wine:'<path d="M20 4h8v8c4 3 6 6 6 11v19H14V23c0-5 2-8 6-11zM14 26h20"/>',
+  plane:'<path d="M6 28l36-14-6 22-11-7-5 9v-11l16-13-20 11z"/>',
+  bed:'<path d="M6 36V12M6 30h36v6M6 24h36v6M10 24v-5a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v5"/>',
+  pot:'<path d="M8 20h32v12a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8zM4 22h4M40 22h4M18 14h12M24 10v4"/>',
+  gift:'<path d="M8 20h32v8H8zM10 28h28v14H10zM24 20v22M24 20c-4-8-12-8-12-3s8 3 12 3c4 0 12 2 12-3s-8-5-12 3"/>',
+  heart:'<path d="M24 40S6 29 6 17a9 9 0 0 1 18-3 9 9 0 0 1 18 3c0 12-18 23-18 23z"/>'
+};
+const ICONES = {plate:"Prato", cup:"Xícara", boat:"Barco", glass:"Taça", wine:"Vinho", plane:"Avião", bed:"Cama", pot:"Panela", gift:"Presente", heart:"Coração"};
+const svg = k => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ICON.gift}</svg>`;
+const https = u => /^https:\/\//.test(u || "");
+
+/* ===== Armazenamento: Supabase quando configurado (config.js); senão, só neste navegador ===== */
+const CFG = window.SITE_CONFIG || {};
+const sb = (CFG.supabaseUrl && CFG.supabaseKey && window.supabase) ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey) : null;
+const KEY = "casamento-bt-v2";
+const local = {get(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }, set(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); }catch(e){} }};
+let S = {conteudo:structuredClone(PADRAO), confirmacoes:[], privado:{convidados:[]}};
+if(!sb){ const l = local.get(); if(l && l.conteudo) S = {...S, ...l}; }
+const C = () => S.conteudo;
+let sessao = null, admin = false, tSalvar = null;
+const status = t => { if($("salvo")) $("salvo").textContent = t; };
+
+function salvar(){
+  if(!sb){ local.set(S); return; }
+  if(!admin) return;
+  status("Salvando...");
+  clearTimeout(tSalvar);
+  tSalvar = setTimeout(async () => {
+    const a = await sb.from("conteudo").upsert({id:1, dados:S.conteudo, atualizado:new Date().toISOString()});
+    const b = await sb.from("privado").upsert({id:1, dados:S.privado, atualizado:new Date().toISOString()});
+    status(a.error || b.error ? "Não foi possível salvar. Confira a internet e tente de novo." : "Tudo salvo.");
+  }, 800);
+}
+async function carregar(){
+  if(!sb) return;
+  try{
+    const {data} = await sb.from("conteudo").select("dados").eq("id", 1).maybeSingle();
+    if(data && data.dados) S.conteudo = {...structuredClone(PADRAO), ...data.dados, pix:{...PADRAO.pix, ...(data.dados.pix || {})}};
+  }catch(e){}
+}
+async function carregarAdmin(){
+  if(!sb){ admin = true; return; }
+  if(!sessao){ admin = false; return; }
+  const me = await sb.from("admins").select("email").limit(1);
+  admin = !me.error && me.data.length > 0;
+  if(!admin) return;
+  const [c, p] = await Promise.all([sb.from("confirmacoes").select("*").order("criado"), sb.from("privado").select("dados").eq("id", 1).maybeSingle()]);
+  if(!c.error){ const m = new Map(); for(const x of c.data) m.set(x.nome.trim().toLowerCase(), {...x, quando:new Date(x.criado).toLocaleString("pt-BR")}); S.confirmacoes = [...m.values()]; }
+  if(p.data && p.data.dados) S.privado = {convidados:[], ...p.data.dados};
+}
+async function enviarRSVP(r){
+  if(!sb){ S.confirmacoes = S.confirmacoes.filter(x => x.nome.toLowerCase() !== r.nome.toLowerCase()).concat({...r, id:uid(), quando:new Date().toLocaleString("pt-BR")}); local.set(S); return true; }
+  const {error} = await sb.from("confirmacoes").insert(r);
+  return !error;
+}
+
+/* ===== Comum ===== */
+for(const a of document.querySelectorAll("#links a")) if(a.dataset.p === PAGE) a.setAttribute("aria-current", "page");
+function comum(){ $("draft").hidden = !C().rascunho; }
+
+/* ===== Início ===== */
+function renderInicio(){
+  $("histLead").textContent = C().historiaIntro || "";
+  $("caps").innerHTML = C().historia.map((h, i) => `<section class="band${i % 2 ? "" : " hist"}"><div class="cap">${i ? "" : '<h2 style="margin-bottom:28px">Nossa história</h2>'}<p class="q">${esc(h.quando)}</p><p>${esc(h.texto)}</p></div></section>`).join("");
+  $("fimTitulo").textContent = C().fimTitulo || "";
+  $("fimTexto").textContent = C().fimTexto || "";
+  $("recs").innerHTML = C().recados.map(r => `<div class="rec"><h3>${esc(r.titulo)}</h3><p>${esc(r.texto)}</p>${https(r.link) ? `<p><a href="${esc(r.link)}">Abrir link</a></p>` : ""}</div>`).join("");
+  $("recados").hidden = !C().recados.length;
+  const DIA = new Date(2027, 4, 15, 18, 0);
+  const tick = () => {
+    const ms = DIA - new Date();
+    if(ms <= 0){ $("count").innerHTML = "<div>Hoje é o dia!</div>"; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+    $("count").innerHTML = [[d, "dias"], [h, "horas"], [m, "minutos"]].map(([n, l]) => `<div>${n}<span>${l}</span></div>`).join("");
+  };
+  tick(); if(!renderInicio.t) renderInicio.t = setInterval(tick, 30000);
+}
+
+/* ===== Presentes ===== */
+function verso(valor, k){
+  const p = C().pix;
+  const qr = p.qr ? `<img src="${esc(p.qr)}" alt="QR Code Pix" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'O QR Code Pix aparece aqui em breve.'}))">` : "<span>O QR Code Pix aparece aqui em breve.</span>";
+  return `<div class="qrimg">${qr}</div>
+    <div class="v">${valor == null ? "Valor livre" : brl(valor)}</div>
+    <p class="note">Leia o QR Code no app do seu banco e digite ${valor == null ? "o valor que quiser" : "este valor"}.</p>
+    ${p.titular ? `<p class="note">Recebedor: ${esc(p.titular)}</p>` : ""}
+    ${p.copiaECola ? `<button class="btn" type="button" data-copy="1">Copiar Pix copia e cola</button>` : ""}
+    <button class="lnk" type="button" data-volta="${k}">Voltar</button>`;
+}
+function renderPresentes(){
+  $("shop").innerHTML = C().presentes.map((g, k) => `
+    <article class="card" id="c${k}"><div class="flip">
+      <div class="face"><div class="art">${https(g.img) ? `<img src="${esc(g.img)}" alt="">` : svg(g.icone)}</div>
+        <div class="body"><h3>${esc(g.nome)}</h3><p>${esc(g.texto)}</p>
+        <div class="price"><b>${brl(g.valor)}</b><button class="btn" type="button" data-vira="${k}">Presentear</button></div></div></div>
+      <div class="face back" aria-hidden="true">${verso(g.valor, k)}</div>
+    </div></article>`).join("") + `
+    <article class="card livre" id="cL"><div class="flip">
+      <div class="face"><div class="art">${svg("heart")}</div>
+        <div class="body"><h3>Valor livre</h3><p>Prefere escolher o valor? Fique à vontade.</p>
+        <div class="price"><b>Você escolhe</b><button class="btn" type="button" data-vira="L">Presentear</button></div></div></div>
+      <div class="face back" aria-hidden="true">${verso(null, "L")}</div>
+    </div></article>`;
+}
+function initPresentes(){
+  const shop = $("shop");
+  shop.addEventListener("click", async e => {
+    const t = e.target.closest("button"); if(!t) return;
+    const card = t.closest(".card");
+    if(t.dataset.vira != null || t.dataset.volta != null){
+      const on = t.dataset.vira != null;
+      for(const c of shop.querySelectorAll(".card.on")) if(c !== card){ c.classList.remove("on"); c.querySelector(".back").setAttribute("aria-hidden", "true"); }
+      card.classList.toggle("on", on);
+      card.querySelector(".back").setAttribute("aria-hidden", String(!on));
+      card.querySelector(".face").setAttribute("aria-hidden", String(on));
+    }
+    if(t.dataset.copy){
+      try{ await navigator.clipboard.writeText(C().pix.copiaECola); t.textContent = "Copiado"; }
+      catch(err){ t.textContent = "Não foi possível copiar"; }
+    }
+  });
+}
+
+/* ===== Confirmar presença ===== */
+function renderConfirmar(){
+  $("rsvpLead").textContent = C().prazoRSVP ? `Por favor, confirme até ${C().prazoRSVP}.` : "Conte para nós se você vem. Leva menos de um minuto.";
+}
+function initConfirmar(){
+  const vai = () => { const sim = $("rSim").checked; for(const id of ["rMais", "rAcompL", "rRestL"]) $(id).hidden = !sim; };
+  $("rSim").addEventListener("change", vai); $("rNao").addEventListener("change", vai); vai();
+  $("rsvp").addEventListener("submit", async e => {
+    e.preventDefault();
+    const nome = $("rNome").value.trim();
+    if(nome.length < 3){ $("rNote").textContent = "Escreva seu nome completo, por favor."; $("rNome").focus(); return; }
+    const sim = $("rSim").checked;
+    const r = {nome, vai: sim ? "sim" : "nao", qtd: sim ? Number($("rQtd").value) : 0, tel: $("rTel").value.trim(),
+      acomp: sim ? $("rAcomp").value.trim() : "", rest: sim ? $("rRest").value.trim() : "", msg: $("rMsg").value.trim()};
+    const btn = $("rsvp").querySelector("[type=submit]"); btn.disabled = true; $("rNote").textContent = "Enviando...";
+    const ok = await enviarRSVP(r); btn.disabled = false;
+    if(!ok){ $("rNote").textContent = "Não conseguimos enviar agora. Verifique a internet e tente de novo."; return; }
+    $("rsvp").hidden = true; $("rsvp").reset(); vai(); $("rNote").textContent = "";
+    const box = $("rOk"); box.hidden = false;
+    box.innerHTML = `<h3>${sim ? "Que alegria!" : "Obrigado por avisar"}</h3><p style="margin-top:10px"></p>${sb ? "" : '<p class="note" style="margin-top:12px">Rascunho: esta confirmação ficou salva só neste navegador.</p>'}<p style="margin-top:16px"><a href="presentes.html">Ver lista de presentes</a> · <button class="lnk" type="button" id="rOutra">Confirmar outra pessoa</button></p>`;
+    box.querySelector("p").textContent = sim ? `${nome}, sua presença está confirmada. Até 15 de maio!` : `${nome}, sentiremos sua falta. Obrigado pelo carinho.`;
+    $("rOutra").addEventListener("click", () => { box.hidden = true; $("rsvp").hidden = false; });
+  });
+}
+
+/* ===== Área dos noivos ===== */
+const panes = ["conf", "conv", "hist", "rec", "pres"];
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+const lista = (nome, itens, campos, rotulo) => itens.map((x, i) => `<div class="ed">${campos.map(([f, l, tipo, extra]) =>
+    tipo === "area" ? `<label>${l}<textarea data-l="${nome}" data-i="${i}" data-f="${f}">${esc(x[f])}</textarea></label>`
+  : tipo === "icone" ? `<label>${l}<select data-l="${nome}" data-i="${i}" data-f="${f}">${Object.entries(ICONES).map(([k, v]) => `<option value="${k}"${k === x[f] ? " selected" : ""}>${v}</option>`).join("")}</select></label>`
+  : `<label>${l}<input data-l="${nome}" data-i="${i}" data-f="${f}" value="${esc(x[f])}"${extra || ""}></label>`).join("")}
+  <div class="row"><button class="lnk" type="button" data-up="${nome}" data-i="${i}">Subir</button><button class="lnk" type="button" data-del="${nome}" data-i="${i}">Remover</button></div></div>`).join("") +
+  `<button class="btn o" type="button" data-add="${nome}">${rotulo}</button>`;
+
+function renderAdm(){
+  $("admLead").textContent = sb ? "Tudo o que vocês mudarem aqui aparece no site na hora." : "Rascunho: o que vocês mudarem aqui fica só neste navegador.";
+  const cf = S.confirmacoes, sim = cf.filter(x => x.vai === "sim"), conv = S.privado.convidados;
+  const pessoas = sim.reduce((a, x) => a + x.qtd, 0), esperadas = conv.reduce((a, x) => a + (Number(x.qtd) || 0), 0);
+  $("p-conf").innerHTML = `<div class="kpis"><div><b>${pessoas}</b><span>pessoas confirmadas</span></div><div><b>${sim.length}</b><span>respostas sim</span></div><div><b>${cf.length - sim.length}</b><span>não vão</span></div><div><b>${esperadas || 80}</b><span>${esperadas ? "convidados na lista" : "convidados previstos"}</span></div></div>` +
+    (cf.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Resposta</th><th>Pessoas</th><th>Acompanhantes</th><th>Restrição</th><th>Recado</th><th>Telefone</th><th>Quando</th></tr></thead><tbody>${
+      cf.slice().reverse().map(x => `<tr><td>${esc(x.nome)}</td><td><span class="tag ${x.vai === "sim" ? "sim" : "nao"}">${x.vai === "sim" ? "vai" : "não vai"}</span></td><td>${x.qtd || ""}</td><td>${esc(x.acomp)}</td><td>${esc(x.rest)}</td><td>${esc(x.msg)}</td><td>${esc(x.tel)}</td><td>${esc(x.quando)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="empty">Nenhuma confirmação ainda. Elas aparecem aqui assim que os convidados responderem.</p>`);
+
+  const situ = n => { const k = norm(n); if(!k) return ""; const r = cf.find(x => norm(x.nome) === k || norm(x.nome).startsWith(k) || k.startsWith(norm(x.nome))); return r ? r.vai : ""; };
+  $("p-conv").innerHTML = `<div class="edh"><h3>Lista de convidados</h3><button class="btn" type="button" id="cAdd">Adicionar convidado</button></div>` +
+    (conv.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Convidado ou família</th><th>Lado</th><th>Pessoas</th><th>Situação</th><th></th></tr></thead><tbody>${
+      conv.map(x => { const s = situ(x.nome); return `<tr><td><input data-c="${esc(x.id)}" data-f="nome" value="${esc(x.nome)}" aria-label="Nome"></td><td><select data-c="${esc(x.id)}" data-f="lado" aria-label="Lado">${["Noiva", "Noivo", "Ambos"].map(o => `<option${o === x.lado ? " selected" : ""}>${o}</option>`).join("")}</select></td><td><input data-c="${esc(x.id)}" data-f="qtd" inputmode="numeric" value="${esc(x.qtd)}" aria-label="Pessoas" style="max-width:80px"></td><td><span class="tag ${s}">${s === "sim" ? "confirmou" : s === "nao" ? "não vai" : "aguardando"}</span></td><td><button class="lnk" type="button" data-del-c="${esc(x.id)}">Remover</button></td></tr>`; }).join("")}</tbody></table></div>`
+      : `<p class="empty">A lista está vazia. Adicionem convidados aqui, ou peçam ao Claude para trazer a lista de envio dos convites.</p>`) +
+    `<p class="note" style="margin-top:12px">Só vocês veem esta lista.</p>`;
+
+  $("p-hist").innerHTML = `<div class="ed"><label>Frase da capa<input data-k="historiaIntro" value="${esc(C().historiaIntro)}"></label></div>` +
+    lista("historia", C().historia, [["quando", "Momento"], ["texto", "Texto", "area"]], "Adicionar capítulo") +
+    `<div class="ed" style="margin-top:14px"><h3>Fechamento, antes da data</h3><label>Título<input data-k="fimTitulo" value="${esc(C().fimTitulo)}"></label><label>Texto<textarea data-k="fimTexto">${esc(C().fimTexto)}</textarea></label></div>`;
+
+  $("p-rec").innerHTML = `<div class="ed"><label>Prazo para confirmar presença<input data-k="prazoRSVP" value="${esc(C().prazoRSVP)}" placeholder="Ex.: 15 de abril"></label><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="rasc" style="width:auto;min-height:0"${C().rascunho ? " checked" : ""}> Mostrar faixa de rascunho no topo do site</label></div>` +
+    lista("recados", C().recados, [["titulo", "Título"], ["texto", "Texto", "area"], ["link", "Link (opcional)", "", ' placeholder="https://"']], "Adicionar recado");
+
+  $("p-pres").innerHTML = `<div class="ed"><h3>Pix</h3><label>Pix copia e cola (opcional)<input data-pix="copiaECola" value="${esc(C().pix.copiaECola)}"></label><label>Nome de quem recebe (opcional)<input data-pix="titular" value="${esc(C().pix.titular)}"></label><p class="note">A imagem do QR Code fica no arquivo qr-pix.png do site.</p></div>` +
+    lista("presentes", C().presentes, [["nome", "Presente"], ["valor", "Valor (R$)", "", ' inputmode="decimal"'], ["texto", "Descrição"], ["icone", "Desenho", "icone"], ["img", "Foto (link https, opcional)", "", ' placeholder="https://"']], "Adicionar presente");
+}
+function initNoivos(){
+  for(const p of panes) $("t-" + p).addEventListener("click", () => { for(const q of panes){ $("t-" + q).setAttribute("aria-selected", q === p); $("p-" + q).classList.toggle("on", q === p); } });
+  const body = $("admBody");
+  body.addEventListener("input", e => {
+    const t = e.target, d = t.dataset;
+    if(t.id === "rasc") C().rascunho = t.checked;
+    else if(d.k) C()[d.k] = t.value;
+    else if(d.pix) C().pix[d.pix] = t.value;
+    else if(d.l) C()[d.l][+d.i][d.f] = d.f === "valor" ? (parseFloat(t.value.replace(/\./g, "").replace(",", ".")) || 0) : t.value;
+    else if(d.c){ const x = S.privado.convidados.find(c => c.id === d.c); if(x) x[d.f] = t.value; }
+    else return;
+    salvar(); comum();
+  });
+  body.addEventListener("change", e => { if(e.target.dataset.c) renderAdm(); });
+  body.addEventListener("click", e => {
+    const d = e.target.dataset, L = C();
+    const novo = {historia:{quando:"", texto:""}, recados:{titulo:"", texto:"", link:""}, presentes:{nome:"", valor:100, texto:"", icone:"gift", img:""}};
+    if(d.add) L[d.add].push({id:uid(), ...novo[d.add]});
+    else if(d.del) L[d.del].splice(+d.i, 1);
+    else if(d.up && +d.i > 0){ const a = L[d.up]; [a[+d.i - 1], a[+d.i]] = [a[+d.i], a[+d.i - 1]]; }
+    else if(e.target.id === "cAdd") S.privado.convidados.push({id:uid(), nome:"", lado:"Ambos", qtd:1});
+    else if(d.delC) S.privado.convidados = S.privado.convidados.filter(c => c.id !== d.delC);
+    else return;
+    salvar(); renderAdm();
+  });
+  $("login").addEventListener("submit", async e => {
+    e.preventDefault();
+    const email = $("lEmail").value.trim();
+    if(!/^\S+@\S+\.\S+$/.test(email)){ $("lNote").textContent = "Digite um e-mail válido."; return; }
+    $("lNote").textContent = "Enviando...";
+    const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo: location.origin + location.pathname}});
+    $("lNote").textContent = error ? "Não foi possível enviar o link agora. Tente de novo em alguns minutos." : "Pronto! Abra o link que enviamos para " + email + ".";
+  });
+  $("sair").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+}
+async function abrirNoivos(){
+  await carregarAdmin();
+  $("login").hidden = admin; $("admBody").hidden = !admin; $("sair").hidden = !sessao;
+  if(admin){ renderAdm(); status(""); }
+  else $("admLead").textContent = sessao ? "Este e-mail não tem acesso à área dos noivos." : "Digite seu e-mail. Vamos mandar um link para você entrar.";
+}
+
+/* ===== Início da página ===== */
+const render = {inicio:renderInicio, presentes:renderPresentes, confirmar:renderConfirmar}[PAGE];
+({presentes:initPresentes, confirmar:initConfirmar, noivos:initNoivos}[PAGE] || (() => {}))();
+if(render && !sb) render();
+comum();
+(async () => {
+  await carregar();
+  if(render) render();
+  comum();
+  if(PAGE === "noivos"){
+    if(sb){
+      const {data} = await sb.auth.getSession(); sessao = data.session;
+      sb.auth.onAuthStateChange((ev, s) => { const antes = sessao?.user?.id; sessao = s; if(antes !== s?.user?.id) abrirNoivos(); });
+    }
+    abrirNoivos();
+  }
+})();
+}
