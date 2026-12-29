@@ -106,8 +106,9 @@ function comum(){ $("draft").hidden = !C().rascunho; }
 function renderInicio(){
   $("histLead").textContent = C().historiaIntro || "";
   const fotos = v => String(v || "").split(/[\s,]+/).filter(u => https(u) || /^fotos\/[\w.-]+$/.test(u));
-  const galeria = v => { const f = fotos(v); return f.length ? `<div class="gal n${Math.min(f.length, 3)}">${f.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""; };
-  $("caps").innerHTML = C().historia.map((h, i) => `<section class="band${i % 2 ? "" : " hist"}"><div class="cap">${i ? "" : '<h2 style="margin-bottom:28px">Nossa história</h2>'}<p class="q">${esc(h.quando)}</p>${h.titulo ? `<h3 class="t">${esc(h.titulo)}</h3>` : ""}${galeria(h.foto)}<p class="tx">${esc(h.texto)}</p></div></section>`).join("");
+  const fundo = f => f.length ? `<div class="fundo" aria-hidden="true"><div class="trilho">${[...f, ...f, ...f].map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div></div>` : "";
+  $("caps").innerHTML = C().historia.map((h, i) => { const f = fotos(h.foto); return `<section class="band${i % 2 ? "" : " hist"}${f.length ? " comfoto" : ""}">${fundo(f)}<div class="cap">${i ? "" : '<h2 style="margin-bottom:28px">Nossa história</h2>'}<p class="q">${esc(h.quando)}</p>${h.titulo ? `<h3 class="t">${esc(h.titulo)}</h3>` : ""}<p class="tx">${esc(h.texto)}</p></div></section>`; }).join("");
+  carrossel();
   $("fimTitulo").textContent = C().fimTitulo || "";
   $("fimTexto").textContent = C().fimTexto || "";
   $("recs").innerHTML = C().recados.map(r => `<div class="rec"><h3>${esc(r.titulo)}</h3><p>${esc(r.texto)}</p>${https(r.link) ? `<p><a href="${esc(r.link)}">${/confirmar/.test(r.link) ? "Confirmar agora" : /maps/.test(r.link) ? "Abrir no mapa" : "Abrir link"}</a></p>` : ""}</div>`).join("");
@@ -120,6 +121,28 @@ function renderInicio(){
     $("count").innerHTML = [[d, "dias"], [h, "horas"], [m, "minutos"]].map(([n, l]) => `<div>${n}<span>${l}</span></div>`).join("");
   };
   tick(); if(!renderInicio.t) renderInicio.t = setInterval(tick, 30000);
+}
+
+/* Fotos no fundo: andam sozinhas devagar e um pouco mais quando a pessoa rola a página */
+function carrossel(){
+  const trilhos = [...document.querySelectorAll(".fundo .trilho")];
+  if(!trilhos.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const vis = new Set();
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? vis.add(e.target) : vis.delete(e.target)));
+  trilhos.forEach((t, i) => { t.dir = i % 2 ? -1 : 1; t.pos = 0; io.observe(t); });
+  let ult = performance.now(), y = scrollY;
+  if(carrossel.raf) cancelAnimationFrame(carrossel.raf);
+  const passo = agora => {
+    const dt = Math.min(agora - ult, 100) / 1000, dy = scrollY - y; ult = agora; y = scrollY;
+    for(const t of vis){
+      const volta = t.scrollWidth / 3;
+      if(!volta) continue;
+      t.pos = ((t.pos + 18 * dt + Math.abs(dy) * .6) % volta + volta) % volta;
+      t.style.transform = `translate3d(${t.dir > 0 ? -t.pos : t.pos - volta}px,0,0)`;
+    }
+    carrossel.raf = requestAnimationFrame(passo);
+  };
+  carrossel.raf = requestAnimationFrame(passo);
 }
 
 /* ===== Presentes ===== */
