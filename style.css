@@ -21,7 +21,7 @@ nav .links{display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:flex-end}
 nav .links a{text-decoration:none;color:var(--soft);font:500 15px "Cormorant SC",serif;letter-spacing:.08em;padding:8px 0}
 nav .links a:hover{color:var(--olive)}
 .draft{background:var(--olive);color:#f4efe5;text-align:center;font-size:16px;padding:8px 16px}
-.hero{text-align:center;padding-top:28px}
+.hero{text-align:center;padding-top:64px;padding-bottom:48px}
 .coroa{width:min(560px,100%);margin:0 auto -20px;-webkit-mask:radial-gradient(closest-side,#000 72%,transparent);mask:radial-gradient(closest-side,#000 72%,transparent)}
 .hero .pre{font-style:italic;color:var(--soft);font-size:21px}
 .hero h1{font:400 clamp(64px,11vw,124px)/1.02 "Pinyon Script",cursive;color:var(--olive);margin:8px 0}
@@ -107,7 +107,7 @@ dialog::backdrop{background:rgba(40,46,34,.5)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 /* páginas */
 nav .links a[aria-current=page]{color:var(--olive);border-bottom:1px solid var(--gold)}
-@media(max-width:760px){nav .links a:not(.k){display:inline}nav .links{gap:4px 14px}nav .links a{font-size:14px}nav .logo{font-size:26px}}
+@media(max-width:760px){nav .links a:not(.k){display:inline}nav .links{gap:4px 14px}nav .links a{font-size:14px}nav .logo{font-size:26px}nav .in{flex-direction:column;gap:0;padding:6px 12px}nav .links{justify-content:center;gap:2px 12px}nav .links a{font-size:13px;padding:4px 0}}
 .cap{max-width:680px;margin:0 auto;text-align:center}
 .cap .q{color:var(--gold);font:500 18px "Cormorant SC",serif;letter-spacing:.1em;margin-bottom:10px}
 .cap p.tx{color:var(--soft);font-size:20px;white-space:pre-line;text-align:left}

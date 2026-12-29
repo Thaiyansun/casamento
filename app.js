@@ -122,7 +122,7 @@ function renderInicio(){
   $("histLead").textContent = C().historiaIntro || "";
   const fotos = v => String(v || "").split(/[\s,]+/).filter(u => https(u) || /^fotos\/[\w.-]+$/.test(u));
   const fundo = f => f.length ? `<div class="fundo" aria-hidden="true" data-fotos="${esc(f.join(" "))}"></div>` : "";
-  $("caps").innerHTML = C().historia.map((h, i) => { const f = fotos(h.foto); return `<section class="band${i % 2 ? "" : " hist"}${f.length ? " comfoto" : ""}">${fundo(f)}<div class="cap">${i ? "" : '<h2 style="margin-bottom:28px">Nossa história</h2>'}<p class="q">${esc(h.quando)}</p>${h.titulo ? `<h3 class="t">${esc(h.titulo)}</h3>` : ""}<p class="tx">${esc(h.texto)}</p></div></section>`; }).join("");
+  $("caps").innerHTML = C().historia.map((h, i) => { const f = fotos(h.foto); return `<section class="band${i % 2 ? "" : " hist"}${f.length ? " comfoto" : ""}">${fundo(f)}<div class="cap"><p class="q">${esc(h.quando)}</p>${h.titulo ? `<h3 class="t">${esc(h.titulo)}</h3>` : ""}<p class="tx">${esc(h.texto)}</p></div></section>`; }).join("");
   carrossel();
   $("fimTitulo").textContent = C().fimTitulo || "";
   $("fimTexto").textContent = C().fimTexto || "";
