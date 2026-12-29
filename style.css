@@ -169,3 +169,5 @@ nav .links a[aria-current=page]{color:var(--olive);border-bottom:1px solid var(-
 .reg{display:grid;gap:8px;margin:14px 0 4px;width:100%}
 .reg input{min-height:44px;padding:8px 12px;border:1px solid #d8cdb6;border-radius:6px;font:inherit;background:#fff}
 .reg .ok{color:var(--olive);font-weight:600}
+.ola{text-align:center;margin:0 auto 22px;max-width:620px}.ola h3{font:400 34px/1.2 "Pinyon Script",cursive;color:var(--olive)}.ola p{color:var(--soft);font-style:italic;margin-top:6px}
+.ola{text-align:center;margin:0 auto 22px;max-width:620px}.ola h3{font:400 34px/1.2 "Pinyon Script",cursive;color:var(--olive)}.ola p{color:var(--soft);font-style:italic;margin-top:6px}

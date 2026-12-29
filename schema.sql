@@ -84,3 +84,53 @@ returns table(presente_id text, qtd bigint)
 language sql security definer set search_path = '' stable
 as $$ select presente_id, count(*) from public.presenteados group by presente_id $$;
 grant execute on function public.contagem_presentes() to anon, authenticated;
+-- Convite pessoal: cada convidado da lista tem um código; só quem está na lista confirma
+alter table public.confirmacoes add column if not exists convite text check (char_length(convite) <= 20);
+alter table public.confirmacoes drop constraint if exists confirmacoes_qtd_check;
+alter table public.confirmacoes add constraint confirmacoes_qtd_check check (qtd between 0 and 20);
+
+create or replace function public.norm_nome(t text) returns text
+language sql immutable set search_path = '' as $$
+  select lower(translate(coalesce(t, ''), 'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ', 'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn'))
+$$;
+
+-- Busca o convite pelo código do link ou pelo nome digitado. Devolve só nome e lugares.
+create or replace function public.buscar_convite(cod text default null, nome text default null)
+returns json language plpgsql stable security definer set search_path = '' as $$
+declare r json; n int; pal text[];
+begin
+  if cod is not null then
+    if char_length(cod) not between 4 and 20 then return null; end if;
+    select json_build_object('codigo', c->>'codigo', 'nome', c->>'nome',
+      'qtd', case when c->>'qtd' ~ '^\d+$' then (c->>'qtd')::int else 1 end)
+      into r from public.privado p, jsonb_array_elements(p.dados->'convidados') c
+      where p.id = 1 and c->>'codigo' = cod limit 1;
+    return r;
+  end if;
+  pal := array(select w from regexp_split_to_table(public.norm_nome(nome), '[^a-z]+') w where char_length(w) >= 2);
+  if coalesce(array_length(pal, 1), 0) < 2 or char_length(nome) > 120 then return null; end if;
+  select count(*), min(x::text)::json into n, r from (
+    select json_build_object('codigo', c->>'codigo', 'nome', c->>'nome',
+      'qtd', case when c->>'qtd' ~ '^\d+$' then (c->>'qtd')::int else 1 end) x
+    from public.privado p, jsonb_array_elements(p.dados->'convidados') c
+    where p.id = 1 and c->>'codigo' is not null
+      and pal <@ array(select w from regexp_split_to_table(public.norm_nome(concat_ws(' ', c->>'nome', c->>'nomes')), '[^a-z]+') w)
+  ) s;
+  if n = 1 then return r; end if;
+  if n > 1 then return json_build_object('varios', true); end if;
+  return null;
+end $$;
+
+create or replace function public.convite_ok(cod text, q int) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.privado p, jsonb_array_elements(p.dados->'convidados') c
+    where p.id = 1 and c->>'codigo' = cod
+      and q <= case when c->>'qtd' ~ '^\d+$' then (c->>'qtd')::int else 1 end)
+$$;
+
+drop policy if exists "convidado confirma" on public.confirmacoes;
+create policy "convidado confirma" on public.confirmacoes for insert with check (public.convite_ok(convite, qtd));
+revoke execute on function public.convite_ok(text, int) from public;
+revoke execute on function public.buscar_convite(text, text) from public;
+grant execute on function public.convite_ok(text, int) to anon, authenticated;
+grant execute on function public.buscar_convite(text, text) to anon, authenticated;

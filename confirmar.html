@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Cormorant+SC:wght@500&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -24,14 +24,20 @@
   <img class="ramo" src="ramo.jpg" alt="" width="800" height="150">
   <h2>Confirmar presença</h2>
   <p class="lead" id="rsvpLead"></p>
+  <form id="busca" novalidate style="text-align:left" hidden>
+    <label>Seu nome, como está no convite<input id="bNome" autocomplete="name"></label>
+    <button class="btn" type="submit">Continuar</button>
+    <p class="note" id="bNote"></p>
+  </form>
+  <div class="ola" id="rOla" hidden><h3 id="rOlaNome"></h3><p id="rOlaTxt"></p></div>
   <form id="rsvp" novalidate style="text-align:left">
-    <label>Seu nome completo<input id="rNome" autocomplete="name" required></label>
+    <label id="rNomeL">Seu nome completo<input id="rNome" autocomplete="name" required></label>
     <div class="choice" role="radiogroup" aria-label="Você vai?">
       <label><input type="radio" name="vai" id="rSim" value="sim" checked> Sim, estarei lá</label>
       <label><input type="radio" name="vai" id="rNao" value="nao"> Não poderei ir</label>
     </div>
     <div class="two" id="rMais">
-      <label>Quantas pessoas, contando você<select id="rQtd"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label id="rQtdL">Quantas pessoas, contando você<select id="rQtd"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
       <label>Telefone ou WhatsApp<input id="rTel" type="tel" autocomplete="tel" inputmode="tel"></label>
     </div>
     <label id="rAcompL">Nome dos acompanhantes<input id="rAcomp" placeholder="Separe por vírgula"></label>
@@ -50,7 +56,7 @@
   <p style="margin-top:18px"><a href="noivos.html">Área dos noivos</a></p>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

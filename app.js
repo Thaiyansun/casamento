@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const brl = v => Number(v).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
 const uid = () => Math.random().toString(36).slice(2, 10);
+const codigoConvite = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
 const PAGE = document.body.dataset.page;
 
 /* ===== Conteúdo inicial. Tudo isto é editável na Área dos noivos. ===== */
@@ -102,7 +103,7 @@ async function carregarAdmin(){
   admin = !me.error && me.data.length > 0;
   if(!admin) return;
   const [c, p] = await Promise.all([sb.from("confirmacoes").select("*").order("criado"), sb.from("privado").select("dados").eq("id", 1).maybeSingle()]);
-  if(!c.error){ const m = new Map(); for(const x of c.data) m.set(x.nome.trim().toLowerCase(), {...x, quando:new Date(x.criado).toLocaleString("pt-BR")}); S.confirmacoes = [...m.values()]; }
+  if(!c.error){ const m = new Map(); for(const x of c.data) m.set(x.convite || x.nome.trim().toLowerCase(), {...x, quando:new Date(x.criado).toLocaleString("pt-BR")}); S.confirmacoes = [...m.values()]; }
   if(p.data && p.data.dados) S.privado = {convidados:[], ...p.data.dados};
   const g = await sb.from("presenteados").select("*").order("criado_em");
   if(!g.error) S.presenteados = g.data;
@@ -242,8 +243,35 @@ function renderConfirmar(){
   $("rsvpLead").textContent = C().prazoRSVP ? `Por favor, confirme até ${C().prazoRSVP}.` : "Conte para nós se você vem. Leva menos de um minuto.";
 }
 function initConfirmar(){
+  let CV = null;
   const vai = () => { const sim = $("rSim").checked; for(const id of ["rMais", "rAcompL", "rRestL"]) $(id).hidden = !sim; };
   $("rSim").addEventListener("change", vai); $("rNao").addEventListener("change", vai); vai();
+  const usar = cv => {
+    CV = cv; $("busca").hidden = true; $("rsvp").hidden = false; $("rNomeL").hidden = true; $("rNome").value = cv.nome;
+    $("rOla").hidden = false; $("rOlaNome").textContent = `Olá, ${cv.nome}!`;
+    $("rOlaTxt").textContent = cv.qtd > 1 ? `Reservamos ${cv.qtd} lugares para vocês. Contem para a gente quem vem.` : "Reservamos um lugar para você.";
+    $("rQtd").innerHTML = Array.from({length:cv.qtd}, (_, i) => `<option>${i + 1}</option>`).join(""); $("rQtd").value = cv.qtd;
+    $("rQtdL").hidden = cv.qtd < 2;
+    if(cv.qtd < 2) $("rAcompL").style.display = "none";
+  };
+  if(sb){
+    $("rsvp").hidden = true;
+    const cod = new URLSearchParams(location.search).get("c");
+    const buscar = () => { $("busca").hidden = false; $("bNome").focus(); };
+    if(cod) sb.rpc("buscar_convite", {cod}).then(({data}) => { if(data && data.nome) usar(data); else { buscar(); $("bNote").textContent = "Não reconhecemos este link. Digite seu nome para encontrar seu convite."; } });
+    else buscar();
+    $("busca").addEventListener("submit", async e => {
+      e.preventDefault();
+      const nome = $("bNome").value.trim();
+      if(nome.split(/\s+/).filter(w => w.length > 1).length < 2){ $("bNote").textContent = "Escreva nome e sobrenome, por favor."; return; }
+      $("bNote").textContent = "Procurando...";
+      const {data, error} = await sb.rpc("buscar_convite", {nome});
+      if(error) $("bNote").textContent = "Não conseguimos procurar agora. Verifique a internet e tente de novo.";
+      else if(data && data.varios) $("bNote").textContent = "Encontramos mais de um convite com esse nome. Escreva seu nome completo.";
+      else if(data && data.nome){ $("bNote").textContent = ""; usar(data); }
+      else $("bNote").textContent = "Não encontramos esse nome na lista de convidados. Confira se está escrito como no convite ou fale com os noivos.";
+    });
+  }
   $("rsvp").addEventListener("submit", async e => {
     e.preventDefault();
     const nome = $("rNome").value.trim();
@@ -251,14 +279,15 @@ function initConfirmar(){
     const sim = $("rSim").checked;
     const r = {nome, vai: sim ? "sim" : "nao", qtd: sim ? Number($("rQtd").value) : 0, tel: $("rTel").value.trim(),
       acomp: sim ? $("rAcomp").value.trim() : "", rest: sim ? $("rRest").value.trim() : "", msg: $("rMsg").value.trim()};
+    if(CV) r.convite = CV.codigo;
     const btn = $("rsvp").querySelector("[type=submit]"); btn.disabled = true; $("rNote").textContent = "Enviando...";
     const ok = await enviarRSVP(r); btn.disabled = false;
     if(!ok){ $("rNote").textContent = "Não conseguimos enviar agora. Verifique a internet e tente de novo."; return; }
-    $("rsvp").hidden = true; $("rsvp").reset(); vai(); $("rNote").textContent = "";
+    $("rsvp").hidden = true; $("rOla").hidden = true; $("rNote").textContent = "";
     const box = $("rOk"); box.hidden = false;
-    box.innerHTML = `<h3>${sim ? "Que alegria!" : "Obrigado por avisar"}</h3><p style="margin-top:10px"></p>${sb ? "" : '<p class="note" style="margin-top:12px">Rascunho: esta confirmação ficou salva só neste navegador.</p>'}<p style="margin-top:16px"><a href="presentes.html">Ver lista de presentes</a> · <button class="lnk" type="button" id="rOutra">Confirmar outra pessoa</button></p>`;
+    box.innerHTML = `<h3>${sim ? "Que alegria!" : "Obrigado por avisar"}</h3><p style="margin-top:10px"></p>${sb ? "" : '<p class="note" style="margin-top:12px">Rascunho: esta confirmação ficou salva só neste navegador.</p>'}<p style="margin-top:16px"><a href="presentes.html">Ver lista de presentes</a> · <button class="lnk" type="button" id="rOutra">Mudar a resposta</button></p>`;
     box.querySelector("p").textContent = sim ? `${nome}, sua presença está confirmada. Até 15 de maio!` : `${nome}, sentiremos sua falta. Obrigado pelo carinho.`;
-    $("rOutra").addEventListener("click", () => { box.hidden = true; $("rsvp").hidden = false; });
+    $("rOutra").addEventListener("click", () => { box.hidden = true; $("rsvp").hidden = false; if(CV) $("rOla").hidden = false; });
   });
 }
 
@@ -281,12 +310,16 @@ function renderAdm(){
       cf.slice().reverse().map(x => `<tr><td>${esc(x.nome)}</td><td><span class="tag ${x.vai === "sim" ? "sim" : "nao"}">${x.vai === "sim" ? "vai" : "não vai"}</span></td><td>${x.qtd || ""}</td><td>${esc(x.acomp)}</td><td>${esc(x.rest)}</td><td>${esc(x.msg)}</td><td>${esc(x.tel)}</td><td>${esc(x.quando)}</td></tr>`).join("")}</tbody></table></div>`
       : `<p class="empty">Nenhuma confirmação ainda. Elas aparecem aqui assim que os convidados responderem.</p>`);
 
-  const situ = n => { const k = norm(n); if(!k) return ""; const r = cf.find(x => norm(x.nome) === k || norm(x.nome).startsWith(k) || k.startsWith(norm(x.nome))); return r ? r.vai : ""; };
+  let novos = false;
+  for(const x of conv) if(!x.codigo){ x.codigo = codigoConvite(); novos = true; }
+  if(novos) salvar();
+  const base = location.href.replace(/noivos\.html.*$/, "") + "confirmar.html?c=";
+  const situ = c => { const k = norm(c.nome); const r = cf.find(x => x.convite === c.codigo) || (k ? cf.find(x => !x.convite && (norm(x.nome) === k || norm(x.nome).startsWith(k) || k.startsWith(norm(x.nome)))) : null); return r ? r.vai : ""; };
   $("p-conv").innerHTML = `<div class="edh"><h3>Lista de convidados</h3><button class="btn" type="button" id="cAdd">Adicionar convidado</button></div>` +
-    (conv.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Convidado ou família</th><th>Lado</th><th>Pessoas</th><th>Situação</th><th></th></tr></thead><tbody>${
-      conv.map(x => { const s = situ(x.nome); return `<tr><td><input data-c="${esc(x.id)}" data-f="nome" value="${esc(x.nome)}" aria-label="Nome"></td><td><select data-c="${esc(x.id)}" data-f="lado" aria-label="Lado">${["Noiva", "Noivo", "Ambos"].map(o => `<option${o === x.lado ? " selected" : ""}>${o}</option>`).join("")}</select></td><td><input data-c="${esc(x.id)}" data-f="qtd" inputmode="numeric" value="${esc(x.qtd)}" aria-label="Pessoas" style="max-width:80px"></td><td><span class="tag ${s}">${s === "sim" ? "confirmou" : s === "nao" ? "não vai" : "aguardando"}</span></td><td><button class="lnk" type="button" data-del-c="${esc(x.id)}">Remover</button></td></tr>`; }).join("")}</tbody></table></div>`
+    (conv.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Convidado ou família</th><th>Quem está no convite</th><th>Lado</th><th>Pessoas</th><th>Situação</th><th>Link pessoal</th><th></th></tr></thead><tbody>${
+      conv.map(x => { const s = situ(x); return `<tr><td><input data-c="${esc(x.id)}" data-f="nome" value="${esc(x.nome)}" aria-label="Nome"></td><td><input data-c="${esc(x.id)}" data-f="nomes" value="${esc(x.nomes || "")}" placeholder="Ex.: João Silva, Maria Silva" aria-label="Quem está no convite"></td><td><select data-c="${esc(x.id)}" data-f="lado" aria-label="Lado">${["Noiva", "Noivo", "Ambos"].map(o => `<option${o === x.lado ? " selected" : ""}>${o}</option>`).join("")}</select></td><td><input data-c="${esc(x.id)}" data-f="qtd" inputmode="numeric" value="${esc(x.qtd)}" aria-label="Pessoas" style="max-width:80px"></td><td><span class="tag ${s}">${s === "sim" ? "confirmou" : s === "nao" ? "não vai" : "aguardando"}</span></td><td><button class="lnk" type="button" data-copy="${esc(base + x.codigo)}">Copiar link</button></td><td><button class="lnk" type="button" data-del-c="${esc(x.id)}">Remover</button></td></tr>`; }).join("")}</tbody></table></div>`
       : `<p class="empty">A lista está vazia. Adicionem convidados aqui, ou peçam ao Claude para trazer a lista de envio dos convites.</p>`) +
-    `<p class="note" style="margin-top:12px">Só vocês veem esta lista.</p>`;
+    `<p class="note" style="margin-top:12px">Só vocês veem esta lista. Cada convite tem um link pessoal: quem abre já cai no próprio nome. Quem entrar pelo QR Code do convite precisa digitar um nome que esteja aqui. Por isso, em "Quem está no convite", escrevam o nome de cada pessoa da família.</p>`;
 
   $("p-hist").innerHTML = `<div class="ed"><label>Frase da capa<input data-k="historiaIntro" value="${esc(C().historiaIntro)}"></label></div>` +
     lista("historia", C().historia, [["quando", "Data ou momento"], ["titulo", "Título"], ["texto", "Texto", "area"], ["foto", "Fotos (opcional, separadas por vírgula)", "", ' placeholder="fotos/nome.jpg, fotos/outra.jpg"']], "Adicionar capítulo") +
@@ -316,6 +349,7 @@ function initNoivos(){
   body.addEventListener("change", e => { if(e.target.dataset.c) renderAdm(); });
   body.addEventListener("click", e => {
     const d = e.target.dataset, L = C();
+    if(d.copy){ navigator.clipboard.writeText(d.copy).then(() => { e.target.textContent = "Copiado!"; setTimeout(() => e.target.textContent = "Copiar link", 1500); }, () => prompt("Copie o link:", d.copy)); return; }
     if(d.delp){ (async () => { if(sb){ const {error} = await sb.from("presenteados").delete().eq("id", d.delp); if(error) return; } S.presenteados = S.presenteados.filter(x => String(x.id) !== d.delp); renderAdm(); })(); return; }
     const novo = {historia:{quando:"", titulo:"", texto:"", foto:""}, recados:{titulo:"", texto:"", link:""}, presentes:{nome:"", valor:100, estoque:1, texto:"", icone:"gift", img:""}};
     if(d.add) L[d.add].push({id:uid(), ...novo[d.add]});
