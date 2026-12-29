@@ -64,3 +64,23 @@ grant insert on confirmacoes to anon, authenticated;
 grant select, delete on confirmacoes to authenticated;
 grant select on admins to authenticated;
 grant execute on function eh_admin() to anon, authenticated;
+
+-- Estoque dos presentes: convidado avisa que presenteou; todos veem só a contagem
+create table if not exists presenteados (
+  id bigint generated always as identity primary key,
+  presente_id text not null check (length(presente_id) <= 40),
+  nome text not null check (length(nome) between 1 and 120),
+  mensagem text check (length(mensagem) <= 1000),
+  criado_em timestamptz not null default now()
+);
+alter table presenteados enable row level security;
+create policy "convidado registra presente" on presenteados for insert to anon, authenticated with check (true);
+create policy "noivos leem presenteados" on presenteados for select to authenticated using (public.eh_admin());
+create policy "noivos apagam presenteados" on presenteados for delete to authenticated using (public.eh_admin());
+grant insert on presenteados to anon, authenticated;
+grant select, delete on presenteados to authenticated;
+create or replace function public.contagem_presentes()
+returns table(presente_id text, qtd bigint)
+language sql security definer set search_path = '' stable
+as $$ select presente_id, count(*) from public.presenteados group by presente_id $$;
+grant execute on function public.contagem_presentes() to anon, authenticated;

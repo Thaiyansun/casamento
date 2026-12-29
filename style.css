@@ -161,3 +161,11 @@ nav .links a[aria-current=page]{color:var(--olive);border-bottom:1px solid var(-
 .fundo img{height:100%;width:auto;max-width:none;flex:none;object-fit:cover;opacity:.55}
 .band.comfoto .cap{position:relative;z-index:1;background:rgba(255,255,255,.95);padding:clamp(28px,4vw,48px) clamp(22px,4vw,52px);border-radius:8px;box-shadow:0 20px 50px rgba(40,40,20,.18)}
 @media(max-width:700px){.band.comfoto{padding:150px 22px}.band.comfoto .cap{padding:26px 20px;background:rgba(255,255,255,.9)}.fundo img{opacity:.7}}
+
+/* Estoque dos presentes */
+.card .estq{color:var(--gold);font:500 15px "Cormorant SC",serif;letter-spacing:.08em;margin:6px 0 0}
+.card .dado{color:var(--soft);font-style:italic;white-space:nowrap;font-size:16px}
+.card.esgotado .art,.card.esgotado h3,.card.esgotado .price b{opacity:.45}
+.reg{display:grid;gap:8px;margin:14px 0 4px;width:100%}
+.reg input{min-height:44px;padding:8px 12px;border:1px solid #d8cdb6;border-radius:6px;font:inherit;background:#fff}
+.reg .ok{color:var(--olive);font-weight:600}

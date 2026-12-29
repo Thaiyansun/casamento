@@ -58,7 +58,7 @@ const CFG = window.SITE_CONFIG || {};
 const sb = (CFG.supabaseUrl && CFG.supabaseKey && window.supabase) ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey) : null;
 const KEY = "casamento-bt-v2";
 const local = {get(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }, set(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); }catch(e){} }};
-let S = {conteudo:structuredClone(PADRAO), confirmacoes:[], privado:{convidados:[]}};
+let S = {conteudo:structuredClone(PADRAO), confirmacoes:[], privado:{convidados:[]}, contagem:{}, presenteados:[]};
 if(!sb){ const l = local.get(); if(l && l.conteudo) S = {...S, ...l}; }
 const C = () => S.conteudo;
 let sessao = null, admin = false, tSalvar = null;
@@ -81,6 +81,19 @@ async function carregar(){
     const {data} = await sb.from("conteudo").select("dados").eq("id", 1).maybeSingle();
     if(data && data.dados) S.conteudo = {...structuredClone(PADRAO), ...data.dados, pix:{...PADRAO.pix, ...(data.dados.pix || {})}};
   }catch(e){}
+  await carregarContagem();
+}
+async function carregarContagem(){
+  if(!sb) return;
+  try{ const {data} = await sb.rpc("contagem_presentes"); if(data){ S.contagem = {}; for(const x of data) S.contagem[x.presente_id] = Number(x.qtd); } }catch(e){}
+}
+/* Quantos ainda podem dar este presente. Estoque vazio conta como 1. */
+const restam = g => Math.max(0, (parseInt(g.estoque) || 1) - (S.contagem[g.id] || 0));
+async function registrarPresente(r){
+  if(!sb){ S.contagem[r.presente_id] = (S.contagem[r.presente_id] || 0) + 1; S.presenteados.push({...r, id:uid(), criado_em:new Date().toISOString()}); local.set(S); return true; }
+  const {error} = await sb.from("presenteados").insert(r);
+  if(!error) await carregarContagem();
+  return !error;
 }
 async function carregarAdmin(){
   if(!sb){ admin = true; return; }
@@ -91,6 +104,8 @@ async function carregarAdmin(){
   const [c, p] = await Promise.all([sb.from("confirmacoes").select("*").order("criado"), sb.from("privado").select("dados").eq("id", 1).maybeSingle()]);
   if(!c.error){ const m = new Map(); for(const x of c.data) m.set(x.nome.trim().toLowerCase(), {...x, quando:new Date(x.criado).toLocaleString("pt-BR")}); S.confirmacoes = [...m.values()]; }
   if(p.data && p.data.dados) S.privado = {convidados:[], ...p.data.dados};
+  const g = await sb.from("presenteados").select("*").order("criado_em");
+  if(!g.error) S.presenteados = g.data;
 }
 async function enviarRSVP(r){
   if(!sb){ S.confirmacoes = S.confirmacoes.filter(x => x.nome.toLowerCase() !== r.nome.toLowerCase()).concat({...r, id:uid(), quando:new Date().toLocaleString("pt-BR")}); local.set(S); return true; }
@@ -172,16 +187,20 @@ function verso(valor, k){
     <p class="note">Leia o QR Code no app do seu banco e digite ${valor == null ? "o valor que quiser" : "este valor"}.</p>
     ${p.titular ? `<p class="note">Recebedor: ${esc(p.titular)}</p>` : ""}
     ${p.copiaECola ? `<button class="btn" type="button" data-copy="1">Copiar Pix copia e cola</button>` : ""}
+    <div class="reg"><p class="note">Depois de fazer o Pix, avise aqui para tirarmos o presente da lista.</p>
+      <input type="text" data-nome="${k}" placeholder="Seu nome" maxlength="120" autocomplete="name">
+      <button class="btn o" type="button" data-reg="${k}">Já enviei o Pix</button></div>
     <button class="lnk" type="button" data-volta="${k}">Voltar</button>`;
 }
 function renderPresentes(){
-  $("shop").innerHTML = C().presentes.map((g, k) => `
-    <article class="card" id="c${k}"><div class="flip">
+  $("shop").innerHTML = C().presentes.map((g, k) => { const r = restam(g), est = parseInt(g.estoque) || 1; return `
+    <article class="card${r ? "" : " esgotado"}" id="c${k}"><div class="flip">
       <div class="face"><div class="art">${https(g.img) ? `<img src="${esc(g.img)}" alt="">` : svg(g.icone)}</div>
         <div class="body"><h3>${esc(g.nome)}</h3><p>${esc(g.texto)}</p>
-        <div class="price"><b>${brl(g.valor)}</b><button class="btn" type="button" data-vira="${k}">Presentear</button></div></div></div>
+        ${r && est > 1 ? `<p class="estq">${r === 1 ? "Resta 1" : `Restam ${r}`}</p>` : ""}
+        <div class="price"><b>${brl(g.valor)}</b>${r ? `<button class="btn" type="button" data-vira="${k}">Presentear</button>` : `<span class="dado">Já presenteado</span>`}</div></div></div>
       <div class="face back" aria-hidden="true">${verso(g.valor, k)}</div>
-    </div></article>`).join("") + `
+    </div></article>`; }).join("") + `
     <article class="card livre" id="cL"><div class="flip">
       <div class="face"><div class="art">${svg("heart")}</div>
         <div class="body"><h3>Valor livre</h3><p>Prefere escolher o valor? Fique à vontade.</p>
@@ -200,6 +219,16 @@ function initPresentes(){
       card.classList.toggle("on", on);
       card.querySelector(".back").setAttribute("aria-hidden", String(!on));
       card.querySelector(".face").setAttribute("aria-hidden", String(on));
+    }
+    if(t.dataset.reg != null){
+      const k = t.dataset.reg, g = k === "L" ? {id:"livre"} : C().presentes[+k];
+      const inp = card.querySelector(`[data-nome="${k}"]`), nome = inp.value.trim();
+      if(!nome){ inp.focus(); inp.placeholder = "Digite seu nome, por favor"; return; }
+      t.disabled = true; t.textContent = "Enviando...";
+      const ok = await registrarPresente({presente_id:g.id, nome});
+      if(!ok){ t.disabled = false; t.textContent = "Não foi possível enviar. Tente de novo"; return; }
+      card.querySelector(".reg").innerHTML = `<p class="ok">Obrigado, ${esc(nome)}! Recebemos seu carinho.</p>`;
+      setTimeout(() => { if(k !== "L") renderPresentes(); }, 2500);
     }
     if(t.dataset.copy){
       try{ await navigator.clipboard.writeText(C().pix.copiaECola); t.textContent = "Copiado"; }
@@ -267,7 +296,8 @@ function renderAdm(){
     lista("recados", C().recados, [["titulo", "Título"], ["texto", "Texto", "area"], ["link", "Link (opcional)", "", ' placeholder="https://"']], "Adicionar recado");
 
   $("p-pres").innerHTML = `<div class="ed"><h3>Pix</h3><label>Pix copia e cola (opcional)<input data-pix="copiaECola" value="${esc(C().pix.copiaECola)}"></label><label>Nome de quem recebe (opcional)<input data-pix="titular" value="${esc(C().pix.titular)}"></label><p class="note">A imagem do QR Code fica no arquivo qr-pix.png do site.</p></div>` +
-    lista("presentes", C().presentes, [["nome", "Presente"], ["valor", "Valor (R$)", "", ' inputmode="decimal"'], ["texto", "Descrição"], ["icone", "Desenho", "icone"], ["img", "Foto (link https, opcional)", "", ' placeholder="https://"']], "Adicionar presente");
+    lista("presentes", C().presentes, [["nome", "Presente"], ["valor", "Valor (R$)", "", ' inputmode="decimal"'], ["texto", "Descrição"], ["estoque", "Quantas pessoas podem dar", "", ' inputmode="numeric" placeholder="1"'], ["icone", "Desenho", "icone"], ["img", "Foto (link https, opcional)", "", ' placeholder="https://"']], "Adicionar presente") +
+    `<div class="ed" style="margin-top:14px"><h3>Quem já presenteou</h3>${S.presenteados.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Quem</th><th>Presente</th><th>Quando</th><th></th></tr></thead><tbody>${S.presenteados.map(x => { const g = C().presentes.find(p => p.id === x.presente_id); return `<tr><td>${esc(x.nome)}</td><td>${x.presente_id === "livre" ? "Valor livre" : esc(g ? `${g.nome} (${brl(g.valor)})` : "Presente removido")}</td><td>${new Date(x.criado_em).toLocaleString("pt-BR")}</td><td><button class="lnk" type="button" data-delp="${x.id}">Apagar</button></td></tr>`; }).join("")}</tbody></table></div><p class="note">Apagar devolve o presente para a lista. Confira no extrato do banco se o Pix chegou.</p>` : `<p class="note">Ninguém avisou que presenteou ainda.</p>`}</div>`;
 }
 function initNoivos(){
   for(const p of panes) $("t-" + p).addEventListener("click", () => { for(const q of panes){ $("t-" + q).setAttribute("aria-selected", q === p); $("p-" + q).classList.toggle("on", q === p); } });
@@ -277,6 +307,7 @@ function initNoivos(){
     if(t.id === "rasc") C().rascunho = t.checked;
     else if(d.k) C()[d.k] = t.value;
     else if(d.pix) C().pix[d.pix] = t.value;
+    else if(d.l && d.f === "estoque") C()[d.l][+d.i][d.f] = Math.max(1, parseInt(t.value) || 1);
     else if(d.l) C()[d.l][+d.i][d.f] = d.f === "valor" ? (parseFloat(t.value.replace(/\./g, "").replace(",", ".")) || 0) : t.value;
     else if(d.c){ const x = S.privado.convidados.find(c => c.id === d.c); if(x) x[d.f] = t.value; }
     else return;
@@ -285,7 +316,8 @@ function initNoivos(){
   body.addEventListener("change", e => { if(e.target.dataset.c) renderAdm(); });
   body.addEventListener("click", e => {
     const d = e.target.dataset, L = C();
-    const novo = {historia:{quando:"", titulo:"", texto:"", foto:""}, recados:{titulo:"", texto:"", link:""}, presentes:{nome:"", valor:100, texto:"", icone:"gift", img:""}};
+    if(d.delp){ (async () => { if(sb){ const {error} = await sb.from("presenteados").delete().eq("id", d.delp); if(error) return; } S.presenteados = S.presenteados.filter(x => String(x.id) !== d.delp); renderAdm(); })(); return; }
+    const novo = {historia:{quando:"", titulo:"", texto:"", foto:""}, recados:{titulo:"", texto:"", link:""}, presentes:{nome:"", valor:100, estoque:1, texto:"", icone:"gift", img:""}};
     if(d.add) L[d.add].push({id:uid(), ...novo[d.add]});
     else if(d.del) L[d.del].splice(+d.i, 1);
     else if(d.up && +d.i > 0){ const a = L[d.up]; [a[+d.i - 1], a[+d.i]] = [a[+d.i], a[+d.i - 1]]; }
