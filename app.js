@@ -106,7 +106,7 @@ function comum(){ $("draft").hidden = !C().rascunho; }
 function renderInicio(){
   $("histLead").textContent = C().historiaIntro || "";
   const fotos = v => String(v || "").split(/[\s,]+/).filter(u => https(u) || /^fotos\/[\w.-]+$/.test(u));
-  const fundo = f => f.length ? `<div class="fundo" aria-hidden="true"><div class="trilho">${[...f, ...f, ...f].map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div></div>` : "";
+  const fundo = f => f.length ? `<div class="fundo" aria-hidden="true" data-fotos="${esc(f.join(" "))}"></div>` : "";
   $("caps").innerHTML = C().historia.map((h, i) => { const f = fotos(h.foto); return `<section class="band${i % 2 ? "" : " hist"}${f.length ? " comfoto" : ""}">${fundo(f)}<div class="cap">${i ? "" : '<h2 style="margin-bottom:28px">Nossa história</h2>'}<p class="q">${esc(h.quando)}</p>${h.titulo ? `<h3 class="t">${esc(h.titulo)}</h3>` : ""}<p class="tx">${esc(h.texto)}</p></div></section>`; }).join("");
   carrossel();
   $("fimTitulo").textContent = C().fimTitulo || "";
@@ -123,23 +123,41 @@ function renderInicio(){
   tick(); if(!renderInicio.t) renderInicio.t = setInterval(tick, 30000);
 }
 
-/* Fotos no fundo: andam sozinhas devagar e um pouco mais quando a pessoa rola a página */
+/* Fotos no fundo: faixas de fotos que andam sozinhas e um pouco mais quando a pessoa rola a página.
+   No celular a seção é alta e estreita, então viram várias faixas baixas em vez de uma faixa da altura toda. */
+function montarFundos(){
+  const larg = innerWidth;
+  for(const fd of document.querySelectorAll(".fundo")){
+    const f = fd.dataset.fotos.split(" ").filter(Boolean), alt = fd.offsetHeight;
+    const alvo = larg < 700 ? 230 : 520;
+    const n = larg < 700 ? Math.max(1, Math.round(alt / alvo)) : 1;
+    if(fd.dataset.n == n && fd.dataset.w == larg) continue;
+    fd.dataset.n = n; fd.dataset.w = larg;
+    fd.innerHTML = Array.from({length:n}, (_, r) => {
+      const g = f.map((_, i) => f[(i + r * 2) % f.length]);
+      const reps = Math.max(3, Math.ceil(larg * 3 / (alvo * .8 * g.length)) + 1);
+      return `<div class="trilho" style="height:${100 / n}%">${Array.from({length:reps}, () => g.map(u => `<img src="${esc(u)}" alt="">`).join("")).join("")}</div>`;
+    }).join("");
+    fd.querySelectorAll(".trilho").forEach(t => t.reps = t.children.length / f.length);
+  }
+}
 function carrossel(){
-  const trilhos = [...document.querySelectorAll(".fundo .trilho")];
-  if(!trilhos.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const vis = new Set();
-  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? vis.add(e.target) : vis.delete(e.target)));
-  trilhos.forEach((t, i) => { t.dir = i % 2 ? -1 : 1; t.pos = 0; io.observe(t); });
+  montarFundos();
+  if(!carrossel.ok){ carrossel.ok = 1; let w = innerWidth; addEventListener("resize", () => { if(innerWidth !== w){ w = innerWidth; montarFundos(); } }); addEventListener("load", montarFundos); }
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   let ult = performance.now(), y = scrollY;
   if(carrossel.raf) cancelAnimationFrame(carrossel.raf);
   const passo = agora => {
-    const dt = Math.min(agora - ult, 100) / 1000, dy = scrollY - y; ult = agora; y = scrollY;
-    for(const t of vis){
-      const volta = t.scrollWidth / 3;
-      if(!volta) continue;
-      t.pos = ((t.pos + 18 * dt + Math.abs(dy) * .6) % volta + volta) % volta;
-      t.style.transform = `translate3d(${t.dir > 0 ? -t.pos : t.pos - volta}px,0,0)`;
-    }
+    const dt = Math.min(agora - ult, 100) / 1000, dy = Math.abs(scrollY - y); ult = agora; y = scrollY;
+    const vel = innerWidth < 700 ? 28 : 18;
+    document.querySelectorAll(".fundo .trilho").forEach((t, i) => {
+      const r = t.getBoundingClientRect();
+      if(r.bottom < 0 || r.top > innerHeight) return;
+      const volta = t.scrollWidth / t.reps;
+      if(!volta) return;
+      t.pos = (((t.pos || 0) + vel * dt + dy * .5) % volta + volta) % volta;
+      t.style.transform = `translate3d(${i % 2 ? t.pos - volta : -t.pos}px,0,0)`;
+    });
     carrossel.raf = requestAnimationFrame(passo);
   };
   carrossel.raf = requestAnimationFrame(passo);
