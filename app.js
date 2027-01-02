@@ -244,7 +244,7 @@ function renderConfirmar(){
 }
 function initConfirmar(){
   let CV = null;
-  const vai = () => { const sim = $("rSim").checked; for(const id of ["rMais", "rAcompL", "rRestL"]) $(id).hidden = !sim; };
+  const vai = () => { const sim = $("rSim").checked; for(const id of ["rMais", "rAcompL", "rRestL"]) $(id).hidden = !sim; if(CV && CV.nomes && CV.nomes.length){ $("rQuem").hidden = !sim; $("rAcompL").hidden = true; } };
   $("rSim").addEventListener("change", vai); $("rNao").addEventListener("change", vai); vai();
   const usar = cv => {
     CV = cv; $("busca").hidden = true; $("rsvp").hidden = false; $("rNomeL").hidden = true; $("rNome").value = cv.nome;
@@ -253,6 +253,13 @@ function initConfirmar(){
     $("rQtd").innerHTML = Array.from({length:cv.qtd}, (_, i) => `<option>${i + 1}</option>`).join(""); $("rQtd").value = cv.qtd;
     $("rQtdL").hidden = cv.qtd < 2;
     if(cv.qtd < 2) $("rAcompL").style.display = "none";
+    const ns = (cv.nomes || []).slice(0, Math.max(cv.qtd, 1));
+    if(ns.length){
+      $("rQuemL").innerHTML = ns.map(n => `<label><input type="checkbox" checked value="${esc(n)}"> ${esc(n)}</label>`).join("");
+      $("rQtdL").hidden = true; $("rAcompL").style.display = "none";
+      $("rOlaTxt").textContent = ns.length > 1 ? "Este convite é para vocês. Contem para a gente quem vem." : "Este convite é para você.";
+    }
+    vai();
   };
   if(sb){
     $("rsvp").hidden = true;
@@ -280,6 +287,11 @@ function initConfirmar(){
     const r = {nome, vai: sim ? "sim" : "nao", qtd: sim ? Number($("rQtd").value) : 0, tel: $("rTel").value.trim(),
       acomp: sim ? $("rAcomp").value.trim() : "", rest: sim ? $("rRest").value.trim() : "", msg: $("rMsg").value.trim()};
     if(CV) r.convite = CV.codigo;
+    if(sim && CV && CV.nomes && CV.nomes.length){
+      const q = [...$("rQuemL").querySelectorAll("input:checked")].map(i => i.value);
+      if(!q.length){ $("rNote").textContent = "Marque quem vai, ou escolha \"Não poderei ir\"."; return; }
+      r.qtd = q.length; r.acomp = q.join(", ");
+    }
     const btn = $("rsvp").querySelector("[type=submit]"); btn.disabled = true; $("rNote").textContent = "Enviando...";
     const ok = await enviarRSVP(r); btn.disabled = false;
     if(!ok){ $("rNote").textContent = "Não conseguimos enviar agora. Verifique a internet e tente de novo."; return; }
@@ -342,7 +354,7 @@ function initNoivos(){
     else if(d.pix) C().pix[d.pix] = t.value;
     else if(d.l && d.f === "estoque") C()[d.l][+d.i][d.f] = Math.max(1, parseInt(t.value) || 1);
     else if(d.l) C()[d.l][+d.i][d.f] = d.f === "valor" ? (parseFloat(t.value.replace(/\./g, "").replace(",", ".")) || 0) : t.value;
-    else if(d.c){ const x = S.privado.convidados.find(c => c.id === d.c); if(x) x[d.f] = t.value; }
+    else if(d.c){ const x = S.privado.convidados.find(c => c.id === d.c); if(x){ x[d.f] = t.value; if(d.f === "nomes"){ const k = t.value.split(/[,;\n]/).filter(w => w.trim()).length; if(k > (parseInt(x.qtd) || 0)) x.qtd = k; } } }
     else return;
     salvar(); comum();
   });
