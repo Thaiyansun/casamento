@@ -141,9 +141,22 @@ function renderInicio(){
 
 /* Fotos no fundo: faixas de fotos que andam sozinhas e um pouco mais quando a pessoa rola a página.
    No celular a seção é alta e estreita, então viram várias faixas baixas em vez de uma faixa da altura toda. */
+/* Celular: usa as fotos pequenas de fotos/leve/ e só monta o capítulo quando ele está chegando na tela.
+   Foto sem versão leve (nova, ou de outro site) cai na original. No computador nada muda. */
+const LEVE = Math.min(screen.width, screen.height, innerWidth) < 700;
+const imgFundo = u => {
+  const leve = LEVE && /^fotos\/[\w.-]+\.jpe?g$/i.test(u) ? u.replace(/^fotos\/(.+)\.jpe?g$/i, "fotos/leve/$1.webp") : "";
+  return leve ? `<img src="${esc(leve)}" alt="" decoding="async" onerror="this.onerror=null;this.src='${esc(u)}'">` : `<img src="${esc(u)}" alt="">`;
+};
+const chegando = LEVE && "IntersectionObserver" in window ? new IntersectionObserver(es => {
+  const novos = es.filter(e => e.isIntersecting);
+  for(const e of novos){ e.target.dataset.perto = 1; chegando.unobserve(e.target); }
+  if(novos.length) montarFundos();
+}, {rootMargin:"100% 0px"}) : null;
 function montarFundos(){
   const larg = innerWidth;
   for(const fd of document.querySelectorAll(".fundo")){
+    if(chegando && !fd.dataset.perto){ chegando.observe(fd); continue; }
     const f = fd.dataset.fotos.split(" ").filter(Boolean), alt = fd.offsetHeight;
     const alvo = larg < 700 ? 230 : 520;
     const n = larg < 700 ? Math.max(1, Math.round(alt / alvo)) : 1;
@@ -152,7 +165,7 @@ function montarFundos(){
     fd.innerHTML = Array.from({length:n}, (_, r) => {
       const g = f.map((_, i) => f[(i + r * 2) % f.length]);
       const reps = Math.max(3, Math.ceil(larg * 3 / (alvo * .8 * g.length)) + 1);
-      return `<div class="trilho" style="height:${100 / n}%">${Array.from({length:reps}, () => g.map(u => `<img src="${esc(u)}" alt="">`).join("")).join("")}</div>`;
+      return `<div class="trilho" style="height:${100 / n}%">${Array.from({length:reps}, () => g.map(imgFundo).join("")).join("")}</div>`;
     }).join("");
     fd.querySelectorAll(".trilho").forEach(t => t.reps = t.children.length / f.length);
   }
